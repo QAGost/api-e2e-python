@@ -106,6 +106,20 @@ Things to know:
 
 Each test creates its own customer and cart, with unique `@example.com` addresses, so tests don't depend on each other or on existing data. When a test fails, its report includes the HTTP requests and responses it made.
 
+## Security and code quality
+
+See [SECURITY.md](SECURITY.md) for the reporting policy and the full list of controls. In short:
+
+- **Pinned dependencies:** `requirements.txt` pins direct dependencies, and `requirements-lock.txt` pins the full environment. Dependabot proposes updates weekly, with a 7-day cooldown.
+- **Pre-commit hook:** enable it once per clone with `git config core.hooksPath .githooks`. Before each commit it runs:
+  - the offline secret scan,
+  - ruff lint and format checks,
+  - the offline tests,
+  - the traceability gate.
+- **CI ([ci.yml](.github/workflows/ci.yml)):** the deterministic merge gate. It runs the same checks plus `pip-audit`.
+- **Acceptance and mutation workflows:** these depend on the third-party demo API, so they are deliberately not required checks.
+- **Workflow hardening:** every action is pinned to a commit SHA, tokens are read-only, and inputs reach scripts only through validated environment variables.
+
 ## Findings against the deployed system (2026-11-29)
 
 Each finding below is recorded as a strict `xfail` on its criterion, except the first, which is handled in a criterion note:

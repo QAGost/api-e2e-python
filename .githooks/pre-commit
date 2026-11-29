@@ -1,0 +1,26 @@
+#!/bin/sh
+# Pre-commit checks (enable once per clone:  git config core.hooksPath .githooks)
+# 1. secret scan of the staged content  2. ruff lint + format check  3. offline tests
+# All offline: the acceptance suite itself (live API, ~4 min) is NOT run here, only its
+# traceability gate (collect-only). Do not bypass with --no-verify.
+set -e
+
+if [ -x .venv/Scripts/python.exe ] || [ -x .venv/Scripts/python ]; then
+    PY=.venv/Scripts/python
+elif [ -x .venv/bin/python ]; then
+    PY=.venv/bin/python
+else
+    echo "pre-commit: .venv not found. Create it first (see README Running)." >&2
+    exit 1
+fi
+
+echo "pre-commit: secret scan"
+"$PY" -m devtools.check_secrets
+
+echo "pre-commit: ruff"
+"$PY" -m ruff check .
+"$PY" -m ruff format --check .
+
+echo "pre-commit: offline tests + traceability gate"
+"$PY" -m pytest -q -o addopts="--strict-markers" traceability/tests mutation/tests
+"$PY" -m pytest -q -o addopts="--strict-markers" --collect-only --trace-report-dir .pytest_cache/trace acceptance > /dev/null

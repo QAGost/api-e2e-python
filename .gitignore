@@ -2,3 +2,10 @@
 __pycache__/
 .pytest_cache/
 reports/
+.ruff_cache/
+# Secrets never belong in this repo (the tests need none)
+.env
+.env.*
+!.env.example
+*.pem
+*.key

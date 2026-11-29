@@ -46,9 +46,23 @@ KILLED, SURVIVED, NOT_EXERCISED, NO_TESTS = "killed", "survived", "not exercised
 
 def run_pytest(proxy_url: str, tests: list[str], workdir: Path, stop_first: bool) -> tuple[int, Path]:
     junit = workdir / f"junit-{time.monotonic_ns()}.xml"
-    cmd = [sys.executable, "-m", "pytest", *tests, "--base-url", proxy_url, "-q", "-p", "no:cacheprovider",
-           "-m", "not xfail",  # known-defect tests are expected to fail; they cannot kill anything
-           "--junitxml", str(junit), "--trace-report-dir", str(workdir / "trace")]
+    cmd = [
+        sys.executable,
+        "-m",
+        "pytest",
+        *tests,
+        "--base-url",
+        proxy_url,
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "-m",
+        "not xfail",  # known-defect tests are expected to fail; they cannot kill anything
+        "--junitxml",
+        str(junit),
+        "--trace-report-dir",
+        str(workdir / "trace"),
+    ]
     if stop_first:
         cmd.append("-x")
     env = {k: v for k, v in os.environ.items() if k != "GITHUB_STEP_SUMMARY"}  # inner runs: no job-summary spam
@@ -76,13 +90,19 @@ def main(argv=None) -> int:
     ap.add_argument("--only", nargs="+", metavar="MUTANT_ID")
     ap.add_argument("--criterion", help="only mutants whose criterion id starts with this")
     ap.add_argument("--list", action="store_true", help="list the catalogue and exit")
-    ap.add_argument("--baseline-only", action="store_true",
-                    help="run only the baseline and write observed_responses.md (input for mutant authors)")
+    ap.add_argument(
+        "--baseline-only",
+        action="store_true",
+        help="run only the baseline and write observed_responses.md (input for mutant authors)",
+    )
     ap.add_argument("--report-dir", default=str(ROOT / "reports"))
     args = ap.parse_args(argv)
 
-    mutants = [m for m in CATALOGUE
-               if (not args.only or m.id in args.only) and (not args.criterion or m.criterion.startswith(args.criterion))]
+    mutants = [
+        m
+        for m in CATALOGUE
+        if (not args.only or m.id in args.only) and (not args.criterion or m.criterion.startswith(args.criterion))
+    ]
     if args.list:
         for m in mutants:
             print(f"{m.id:<30} {m.criterion:<12} {m.operation} [{m.status}]  {m.description}")
@@ -111,18 +131,30 @@ def main(argv=None) -> int:
                 return 0
             # criterion -> its own tests, from the baseline's traceability matrix
             trace = json.loads((work / "trace" / "traceability.json").read_text(encoding="utf-8"))
-            own_tests = {c["id"]: {t["nodeid"] for t in c["tests"]}
-                         for r in trace["requirements"] for c in r["criteria"]}
+            own_tests = {
+                c["id"]: {t["nodeid"] for t in c["tests"]} for r in trace["requirements"] for c in r["criteria"]
+            }
 
             for i, m in enumerate(mutants, 1):
                 own = own_tests.get(m.criterion, set())
                 # The criterion's own tests run first, so a kill shows whether *they* catch the fault,
                 # not just whether some other test happens to trip over it.
-                tests = sorted((t for t, ops in observed.items() if (m.operation, m.status) in ops),
-                               key=lambda t: (t not in own, t))
-                entry = {"id": m.id, "criterion": m.criterion, "operation": m.operation, "status": m.status,
-                         "description": m.description, "tests_run": len(tests), "applied": 0,
-                         "killed_by": None, "kill_kind": None, "own_test_killed": None}
+                tests = sorted(
+                    (t for t, ops in observed.items() if (m.operation, m.status) in ops),
+                    key=lambda t: (t not in own, t),
+                )
+                entry = {
+                    "id": m.id,
+                    "criterion": m.criterion,
+                    "operation": m.operation,
+                    "status": m.status,
+                    "description": m.description,
+                    "tests_run": len(tests),
+                    "applied": 0,
+                    "killed_by": None,
+                    "kill_kind": None,
+                    "own_test_killed": None,
+                }
                 if not tests:
                     entry["result"] = NO_TESTS
                 else:
@@ -139,18 +171,27 @@ def main(argv=None) -> int:
                     else:
                         entry["result"] = f"error (pytest exit {code})"
                 results.append(entry)
-                print(f"[{i}/{len(mutants)}] {entry['result'].upper():<14} {m.id:<30} {m.criterion}"
-                      + (f"  <- {entry['killed_by']} ({entry['kill_kind']}"
-                         + ("" if entry["own_test_killed"] else ", NOT the criterion's own test") + ")"
-                         if entry["killed_by"] else ""), flush=True)
+                print(
+                    f"[{i}/{len(mutants)}] {entry['result'].upper():<14} {m.id:<30} {m.criterion}"
+                    + (
+                        f"  <- {entry['killed_by']} ({entry['kill_kind']}"
+                        + ("" if entry["own_test_killed"] else ", NOT the criterion's own test")
+                        + ")"
+                        if entry["killed_by"]
+                        else ""
+                    ),
+                    flush=True,
+                )
     finally:
         proxy.stop()
 
     write_reports(Path(args.report_dir), args.base_url, results)
     counts = Counter(r["result"] for r in results)
     scored = counts[KILLED] + counts[SURVIVED]
-    print(f"\nmutation score: {counts[KILLED]}/{scored} killed"
-          + "".join(f", {n} {k}" for k, n in counts.items() if k not in (KILLED, SURVIVED)))
+    print(
+        f"\nmutation score: {counts[KILLED]}/{scored} killed"
+        + "".join(f", {n} {k}" for k, n in counts.items() if k not in (KILLED, SURVIVED))
+    )
     print(f"report: {Path(args.report_dir) / 'mutation.md'}")
     return 1 if counts[SURVIVED] else 0
 
@@ -190,24 +231,47 @@ def write_observed(out: Path, target: str, observed: dict[str, set], samples: di
 
     rows = sorted(tests_per.items(), key=lambda kv: (kv[0][0].split(" ", 1)[1], kv[0][0], kv[0][1]))
     out.mkdir(parents=True, exist_ok=True)
-    (out / "observed_responses.json").write_text(json.dumps(
-        [{"operation": op, "status": st, "tests": len(t), "documented": documented(op, st).startswith("yes")}
-         for (op, st), t in rows], indent=2), encoding="utf-8")
-    lines = ["# Observed responses", "",
-             f"Every (operation, status) the acceptance suite triggered on {target} during the mutation baseline "
-             f"({dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M UTC}). A mutant only fires on a pair listed here.",
-             "", "| Operation | Status | In the spec? | Tests that trigger it |", "|---|---:|---|---:|"]
+    (out / "observed_responses.json").write_text(
+        json.dumps(
+            [
+                {"operation": op, "status": st, "tests": len(t), "documented": documented(op, st).startswith("yes")}
+                for (op, st), t in rows
+            ],
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    lines = [
+        "# Observed responses",
+        "",
+        f"Every (operation, status) the acceptance suite triggered on {target} during the mutation baseline "
+        f"({dt.datetime.now(dt.UTC):%Y-%m-%d %H:%M UTC}). A mutant only fires on a pair listed here.",
+        "",
+        "| Operation | Status | In the spec? | Tests that trigger it |",
+        "|---|---:|---|---:|",
+    ]
     lines += [f"| `{op}` | {st} | {documented(op, st)} | {len(t)} |" for (op, st), t in rows]
     if samples:
-        lines += ["", "## Sample responses", "",
-                  "The first response seen for each pair, shortened (two list items, long strings cut, secrets "
-                  "redacted). Use these for field names and shapes: they are what the system really returns.", ""]
+        lines += [
+            "",
+            "## Sample responses",
+            "",
+            "The first response seen for each pair, shortened (two list items, long strings cut, secrets "
+            "redacted). Use these for field names and shapes: they are what the system really returns.",
+            "",
+        ]
         for (op, st), _ in rows:
             headers, body = samples.get((op, st), ({}, None))
-            lines += [f"### `{op}` {st}", "",
-                      f"Content-Type: `{headers.get('Content-Type', '(none)')}`", "",
-                      "```json", json.dumps(_sample(body), indent=2, ensure_ascii=False) if body is not None
-                      else "(empty body)", "```", ""]
+            lines += [
+                f"### `{op}` {st}",
+                "",
+                f"Content-Type: `{headers.get('Content-Type', '(none)')}`",
+                "",
+                "```json",
+                json.dumps(_sample(body), indent=2, ensure_ascii=False) if body is not None else "(empty body)",
+                "```",
+                "",
+            ]
     (out / "observed_responses.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -215,31 +279,47 @@ def _verdict(r: dict) -> str:
     if r["result"] != KILLED:
         return r["result"]
     return ("killed" if r["own_test_killed"] else "killed by another criterion's test") + (
-        "" if r["kill_kind"] == "assertion" else f", via {r['kill_kind']}")
+        "" if r["kill_kind"] == "assertion" else f", via {r['kill_kind']}"
+    )
 
 
 def write_reports(out: Path, target: str, results: list[dict]) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    finished = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    finished = dt.datetime.now(dt.UTC).strftime("%Y-%m-%d %H:%M UTC")
     per_criterion: dict[str, Counter] = {}
     for r in results:
         per_criterion.setdefault(r["criterion"], Counter())[r["result"]] += 1
-    data = {"target": target, "finished_at": finished, "mutants": results,
-            "criteria": {c: dict(n) for c, n in per_criterion.items()}}
+    data = {
+        "target": target,
+        "finished_at": finished,
+        "mutants": results,
+        "criteria": {c: dict(n) for c, n in per_criterion.items()},
+    }
     (out / "mutation.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
 
     header, requirements = load(ROOT / "specs" / "acceptance_criteria.yaml")
     counts = Counter(r["result"] for r in results)
-    lines = [f"# Mutation testing: {header.get('system', '')}", "",
-             f"**Target:** {target} · **Run:** {finished}", "",
-             f"**{counts[KILLED]} of {counts[KILLED] + counts[SURVIVED]} mutants killed.** "
-             "A surviving mutant is a fault the acceptance suite would let through.", ""]
-    survivors = [r for r in results if r["result"] != KILLED or not r["own_test_killed"]
-                 or r["kill_kind"] != "assertion"]
+    lines = [
+        f"# Mutation testing: {header.get('system', '')}",
+        "",
+        f"**Target:** {target} · **Run:** {finished}",
+        "",
+        f"**{counts[KILLED]} of {counts[KILLED] + counts[SURVIVED]} mutants killed.** "
+        "A surviving mutant is a fault the acceptance suite would let through.",
+        "",
+    ]
+    survivors = [
+        r for r in results if r["result"] != KILLED or not r["own_test_killed"] or r["kill_kind"] != "assertion"
+    ]
     if survivors:
-        lines += ["## Needs attention", "",
-                  "Survivors, plus kills that did not come from an assertion in the criterion's own tests.", "",
-                  "| Mutant | Criterion | Result | Fault |", "|---|---|---|---|"]
+        lines += [
+            "## Needs attention",
+            "",
+            "Survivors, plus kills that did not come from an assertion in the criterion's own tests.",
+            "",
+            "| Mutant | Criterion | Result | Fault |",
+            "|---|---|---|---|",
+        ]
         lines += [f"| `{r['id']}` | {r['criterion']} | {_verdict(r)} | {r['description']} |" for r in survivors]
         lines.append("")
     lines += ["## By criterion", "", "| Criterion | Mutants | Killed | Killed by |", "|---|---:|---:|---|"]
@@ -249,10 +329,15 @@ def write_reports(out: Path, target: str, results: list[dict]) -> None:
     for req in requirements:
         for c in req.criteria:
             rs = by_crit.get(c.id, [])
-            killers = "<br>".join(f"`{r['id']}`: `{(r['killed_by'] or '').split('/')[-1]}` ({_verdict(r)})"
-                                  for r in rs if r["result"] == KILLED)
-            lines.append(f"| **{c.id}** {c.text[:90]}{'…' if len(c.text) > 90 else ''} | {len(rs) or '—'} | "
-                         f"{sum(r['result'] == KILLED for r in rs)} | {killers} |")
+            killers = "<br>".join(
+                f"`{r['id']}`: `{(r['killed_by'] or '').split('/')[-1]}` ({_verdict(r)})"
+                for r in rs
+                if r["result"] == KILLED
+            )
+            lines.append(
+                f"| **{c.id}** {c.text[:90]}{'…' if len(c.text) > 90 else ''} | {len(rs) or '—'} | "
+                f"{sum(r['result'] == KILLED for r in rs)} | {killers} |"
+            )
     (out / "mutation.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

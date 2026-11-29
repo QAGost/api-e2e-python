@@ -1,4 +1,8 @@
-pytest>=8.4
-requests>=2.32
-jsonschema>=4.23
-PyYAML>=6.0
+# Direct dependencies, pinned to the versions this project is tested with.
+# Upgrade deliberately: bump a pin, regenerate requirements-lock.txt, run the offline checks.
+pytest==9.2.0
+requests==2.34.2
+jsonschema==4.26.0
+PyYAML==6.0.4
+# Dev tooling (lint/format), used by the pre-commit hook and CI
+ruff==0.15.12

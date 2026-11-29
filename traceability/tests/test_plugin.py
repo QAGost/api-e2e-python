@@ -56,7 +56,11 @@ def test_defect(): assert False
     result.assert_outcomes(passed=1, failed=1, xfailed=1)
     m = matrix(project)
     assert {cid: c["status"] for cid, c in m.items()} == {
-        "R-1.AC1": "failing", "R-1.AC2": "failing", "R-1.AC3": "known defect", "R-1.AC4": "uncovered"}
+        "R-1.AC1": "failing",
+        "R-1.AC2": "failing",
+        "R-1.AC3": "known defect",
+        "R-1.AC4": "uncovered",
+    }
     assert {t["outcome"] for t in m["R-1.AC1"]["tests"]} == {"passed", "failed"}
     assert "Demo" in (project.path / "out" / "traceability.md").read_text(encoding="utf-8")
 
@@ -72,7 +76,8 @@ def test_test_without_marker_is_a_usage_error(project):
 
 def test_unknown_criterion_is_a_usage_error(project):
     (project.path / "suite" / "test_demo.py").write_text(
-        "import pytest\n@pytest.mark.verifies('R-9.AC1')\ndef test_x(): pass\n")
+        "import pytest\n@pytest.mark.verifies('R-9.AC1')\ndef test_x(): pass\n"
+    )
 
     result = run(project)
 
@@ -82,7 +87,8 @@ def test_unknown_criterion_is_a_usage_error(project):
 
 def test_strict_fails_a_green_run_with_uncovered_criteria(project):
     (project.path / "suite" / "test_demo.py").write_text(
-        "import pytest\n@pytest.mark.verifies('R-1.AC1')\ndef test_ok(): pass\n")
+        "import pytest\n@pytest.mark.verifies('R-1.AC1')\ndef test_ok(): pass\n"
+    )
 
     assert run(project).ret == pytest.ExitCode.OK
     assert run(project, "--trace-strict").ret == pytest.ExitCode.TESTS_FAILED
@@ -105,7 +111,8 @@ def test_other(): pass
 
 def test_partial_path_selection_skips_the_coverage_check(project):
     (project.path / "suite" / "test_a.py").write_text(
-        "import pytest\n@pytest.mark.verifies('R-1.AC1')\ndef test_ok(): pass\n")
+        "import pytest\n@pytest.mark.verifies('R-1.AC1')\ndef test_ok(): pass\n"
+    )
 
     result = run(project, "suite/test_a.py", "--trace-strict")
 

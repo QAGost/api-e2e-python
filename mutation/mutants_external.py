@@ -1,9 +1,13 @@
-from mutation.mutants import mutant, status_flip, FAKE_PRODUCT
-import copy
+from mutation.mutants import mutant, status_flip
 
 
-@mutant("X-REG-DUPLICATE-GENERAL-ERROR", "AUTH-01.AC2", "POST /users/register", 409,
-        "a duplicate email is rejected as a general error instead of on the email field")
+@mutant(
+    "X-REG-DUPLICATE-GENERAL-ERROR",
+    "AUTH-01.AC2",
+    "POST /users/register",
+    409,
+    "a duplicate email is rejected as a general error instead of on the email field",
+)
 def _(ex, m):
     if not isinstance(ex.body, dict):
         return False
@@ -17,8 +21,13 @@ def _(ex, m):
     return False
 
 
-@mutant("X-REG-WEAK-PASSWORD-WRONG-FIELD", "AUTH-01.AC3", "POST /users/register", 422,
-        "a weak password is reported against the email field")
+@mutant(
+    "X-REG-WEAK-PASSWORD-WRONG-FIELD",
+    "AUTH-01.AC3",
+    "POST /users/register",
+    422,
+    "a weak password is reported against the email field",
+)
 def _(ex, m):
     if not isinstance(ex.body, dict):
         return False
@@ -32,8 +41,13 @@ def _(ex, m):
     return False
 
 
-@mutant("X-REG-LONG-NAME-GENERAL-ERROR", "AUTH-01.AC5", "POST /users/register", 422,
-        "a name longer than its maximum is rejected without naming the name field")
+@mutant(
+    "X-REG-LONG-NAME-GENERAL-ERROR",
+    "AUTH-01.AC5",
+    "POST /users/register",
+    422,
+    "a name longer than its maximum is rejected without naming the name field",
+)
 def _(ex, m):
     if not isinstance(ex.body, dict):
         return False
@@ -52,8 +66,13 @@ def _(ex, m):
     return False
 
 
-@mutant("X-ME-CHANGED-EMAIL", "AUTH-02.AC3", "GET /users/me", 200,
-        "the own profile is returned with another customer's email")
+@mutant(
+    "X-ME-CHANGED-EMAIL",
+    "AUTH-02.AC3",
+    "GET /users/me",
+    200,
+    "the own profile is returned with another customer's email",
+)
 def _(ex, m):
     if not isinstance(ex.body, dict) or "email" not in ex.body:
         return False
@@ -61,8 +80,13 @@ def _(ex, m):
     return True
 
 
-@mutant("X-LOGIN-TOKEN-TYPE-WRONG", "AUTH-02.AC1", "POST /users/login", 200,
-        "login returns a positive expiry but declares a non-Bearer token type")
+@mutant(
+    "X-LOGIN-TOKEN-TYPE-WRONG",
+    "AUTH-02.AC1",
+    "POST /users/login",
+    200,
+    "login returns a positive expiry but declares a non-Bearer token type",
+)
 def _(ex, m):
     if not isinstance(ex.body, dict) or "expires_in" not in ex.body:
         return False
@@ -70,8 +94,9 @@ def _(ex, m):
     return True
 
 
-@mutant("X-LIST-WRONG-LAST-PAGE", "CAT-01.AC1", "GET /products", 200,
-        "the paging metadata claims the last page is zero")
+@mutant(
+    "X-LIST-WRONG-LAST-PAGE", "CAT-01.AC1", "GET /products", 200, "the paging metadata claims the last page is zero"
+)
 def _(ex, m):
     if not isinstance(ex.body, dict) or "last_page" not in ex.body:
         return False
@@ -79,9 +104,14 @@ def _(ex, m):
     return True
 
 
-@mutant("X-LIST-INCLUSIVE-UPPER-LEAK", "CAT-01.AC3", "GET /products", 200,
-        "a price-filter response changes the upper-bound price without changing the product",
-        when=lambda ex: "between" in ex.query)
+@mutant(
+    "X-LIST-INCLUSIVE-UPPER-LEAK",
+    "CAT-01.AC3",
+    "GET /products",
+    200,
+    "a price-filter response changes the upper-bound price without changing the product",
+    when=lambda ex: "between" in ex.query,
+)
 def _(ex, m):
     data = ex.body.get("data") if isinstance(ex.body, dict) else None
     if not isinstance(data, list) or not data:
@@ -93,9 +123,14 @@ def _(ex, m):
     return True
 
 
-@mutant("X-CATEGORY-NAME-WRONG", "CAT-01.AC4", "GET /products", 200,
-        "a category filter changes the returned product's category name",
-        when=lambda ex: "by_category" in ex.query)
+@mutant(
+    "X-CATEGORY-NAME-WRONG",
+    "CAT-01.AC4",
+    "GET /products",
+    200,
+    "a category filter changes the returned product's category name",
+    when=lambda ex: "by_category" in ex.query,
+)
 def _(ex, m):
     data = ex.body.get("data") if isinstance(ex.body, dict) else None
     if not isinstance(data, list):
@@ -108,8 +143,13 @@ def _(ex, m):
     return False
 
 
-@mutant("X-DETAIL-NAME-DRIFT", "CAT-01.AC5", "GET /products/{productId}", 200,
-        "the product detail name differs from the list entry")
+@mutant(
+    "X-DETAIL-NAME-DRIFT",
+    "CAT-01.AC5",
+    "GET /products/{productId}",
+    200,
+    "the product detail name differs from the list entry",
+)
 def _(ex, m):
     if not isinstance(ex.body, dict) or "name" not in ex.body:
         return False
@@ -117,8 +157,13 @@ def _(ex, m):
     return True
 
 
-@mutant("X-CART-WRONG-LINE-PRODUCT", "CART-01.AC2", "GET /carts/{cartId}", 200,
-        "an added product appears on the cart line as a different product")
+@mutant(
+    "X-CART-WRONG-LINE-PRODUCT",
+    "CART-01.AC2",
+    "GET /carts/{cartId}",
+    200,
+    "an added product appears on the cart line as a different product",
+)
 def _(ex, m):
     lines = ex.body.get("cart_items") if isinstance(ex.body, dict) else None
     if not isinstance(lines, list) or not lines:
@@ -133,8 +178,13 @@ def _(ex, m):
     return True
 
 
-@mutant("X-CART-ZERO-QUANTITY", "CART-01.AC4", "GET /carts/{cartId}", 200,
-        "an update to a positive quantity is returned with quantity zero")
+@mutant(
+    "X-CART-ZERO-QUANTITY",
+    "CART-01.AC4",
+    "GET /carts/{cartId}",
+    200,
+    "an update to a positive quantity is returned with quantity zero",
+)
 def _(ex, m):
     lines = ex.body.get("cart_items") if isinstance(ex.body, dict) else None
     if not isinstance(lines, list) or not lines:
@@ -146,12 +196,19 @@ def _(ex, m):
     return True
 
 
-status_flip("X-CART-REMOVE-200", "CART-01.AC5", "DELETE /carts/{cartId}/product/{productId}",
-            204, 200, "removing a cart line answers 200 instead of 204")
+status_flip(
+    "X-CART-REMOVE-200",
+    "CART-01.AC5",
+    "DELETE /carts/{cartId}/product/{productId}",
+    204,
+    200,
+    "removing a cart line answers 200 instead of 204",
+)
 
 
-@mutant("X-PAY-VALID-MARKED-FALSE", "PAY-01.AC1", "POST /payment/check", 200,
-        "a valid payment is returned as not valid")
+@mutant(
+    "X-PAY-VALID-MARKED-FALSE", "PAY-01.AC1", "POST /payment/check", 200, "a valid payment is returned as not valid"
+)
 def _(ex, m):
     if not isinstance(ex.body, dict):
         return False
@@ -159,8 +216,13 @@ def _(ex, m):
     return True
 
 
-@mutant("X-PAY-NUMBER-ERROR-REMOVED", "PAY-01.AC2", "POST /payment/check", 422,
-        "an invalid card number is refused without an error for that field")
+@mutant(
+    "X-PAY-NUMBER-ERROR-REMOVED",
+    "PAY-01.AC2",
+    "POST /payment/check",
+    422,
+    "an invalid card number is refused without an error for that field",
+)
 def _(ex, m):
     errors = ex.body.get("errors") if isinstance(ex.body, dict) else None
     if not isinstance(errors, dict):
@@ -172,8 +234,13 @@ def _(ex, m):
     return False
 
 
-@mutant("X-PAY-UNSUPPORTED-WRONG-FIELD", "PAY-01.AC3", "POST /payment/check", 422,
-        "an unsupported payment method is rejected on a field other than payment_method")
+@mutant(
+    "X-PAY-UNSUPPORTED-WRONG-FIELD",
+    "PAY-01.AC3",
+    "POST /payment/check",
+    422,
+    "an unsupported payment method is rejected on a field other than payment_method",
+)
 def _(ex, m):
     if not isinstance(ex.body, dict):
         return False
@@ -187,8 +254,13 @@ def _(ex, m):
     return False
 
 
-@mutant("X-ORDER-TOTAL-UNDERCOUNT", "ORD-01.AC2", "POST /invoices", 201,
-        "the invoice total subtracts one unit from the cart line sum")
+@mutant(
+    "X-ORDER-TOTAL-UNDERCOUNT",
+    "ORD-01.AC2",
+    "POST /invoices",
+    201,
+    "the invoice total subtracts one unit from the cart line sum",
+)
 def _(ex, m):
     if not isinstance(ex.body, dict) or "total" not in ex.body:
         return False
@@ -198,8 +270,13 @@ def _(ex, m):
     return True
 
 
-@mutant("X-ORDER-LIST-ROW-DROPPED", "ORD-01.AC3", "GET /invoices", 200,
-        "the customer's invoice list drops the newest invoice row")
+@mutant(
+    "X-ORDER-LIST-ROW-DROPPED",
+    "ORD-01.AC3",
+    "GET /invoices",
+    200,
+    "the customer's invoice list drops the newest invoice row",
+)
 def _(ex, m):
     data = ex.body.get("data") if isinstance(ex.body, dict) else None
     if not isinstance(data, list) or not data:
@@ -208,8 +285,13 @@ def _(ex, m):
     return True
 
 
-@mutant("X-ORDER-DETAIL-ID-SWAPPED", "ORD-01.AC3", "GET /invoices/{invoiceId}", 200,
-        "retrieving an invoice returns a response whose id belongs to another invoice")
+@mutant(
+    "X-ORDER-DETAIL-ID-SWAPPED",
+    "ORD-01.AC3",
+    "GET /invoices/{invoiceId}",
+    200,
+    "retrieving an invoice returns a response whose id belongs to another invoice",
+)
 def _(ex, m):
     if not isinstance(ex.body, dict) or "id" not in ex.body:
         return False
@@ -217,15 +299,25 @@ def _(ex, m):
     return True
 
 
-@mutant("X-ALLOW-HEADER-WRONG", "API-01.AC4", "DELETE /products", 405,
-        "a 405 response advertises POST instead of the methods the route supports")
+@mutant(
+    "X-ALLOW-HEADER-WRONG",
+    "API-01.AC4",
+    "DELETE /products",
+    405,
+    "a 405 response advertises POST instead of the methods the route supports",
+)
 def _(ex, m):
     ex.headers["Allow"] = "POST"
     return True
 
 
-@mutant("X-CART-QUANTITY-AS-STRING", "API-01.AC2", "GET /carts/{cartId}", 200,
-        "cart line quantities are serialized as strings instead of numbers")
+@mutant(
+    "X-CART-QUANTITY-AS-STRING",
+    "API-01.AC2",
+    "GET /carts/{cartId}",
+    200,
+    "cart line quantities are serialized as strings instead of numbers",
+)
 def _(ex, m):
     lines = ex.body.get("cart_items") if isinstance(ex.body, dict) else None
     if not isinstance(lines, list):

@@ -37,8 +37,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     group = parser.getgroup("traceability")
     group.addoption("--requirements", help="acceptance criteria file (overrides ini requirements_file)")
     group.addoption("--trace-report-dir", help="where to write the traceability matrix (default: reports)")
-    group.addoption("--trace-strict", action="store_true", default=None,
-                    help="fail the run when an acceptance criterion has no test")
+    group.addoption(
+        "--trace-strict",
+        action="store_true",
+        default=None,
+        help="fail the run when an acceptance criterion has no test",
+    )
     parser.addini("requirements_file", "acceptance criteria file", default="specs/acceptance_criteria.yaml")
     parser.addini("trace_paths", "test paths whose tests must declare @verifies", type="args", default=["acceptance"])
     parser.addini("trace_report_dir", "where to write the traceability matrix", default="reports")
@@ -129,13 +133,14 @@ class Traceability:
             for cid in cids:
                 self.criteria[cid].tests[nodeid] = self.outcomes.get(nodeid, "not run")
 
-        meta = {**self.meta, "finished_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
+        meta = {**self.meta, "finished_at": dt.datetime.now(dt.UTC).strftime("%Y-%m-%d %H:%M UTC")}
         out_dir = Path(self.config.getoption("--trace-report-dir") or self.config.getini("trace_report_dir"))
         if not out_dir.is_absolute():
             out_dir = self.config.rootpath / out_dir
         out_dir.mkdir(parents=True, exist_ok=True)
         (out_dir / "traceability.json").write_text(
-            json.dumps(report.to_json(self.header, meta, self.requirements), indent=2), encoding="utf-8")
+            json.dumps(report.to_json(self.header, meta, self.requirements), indent=2), encoding="utf-8"
+        )
         mutation_file = out_dir / "mutation.json"
         mutation = json.loads(mutation_file.read_text(encoding="utf-8")) if mutation_file.exists() else None
         markdown = report.to_markdown(self.header, meta, self.requirements, mutation)
@@ -163,5 +168,6 @@ class Traceability:
         if getattr(self, "report_dir", None):
             tr.write_line(f"matrix: {self.report_dir / 'traceability.md'}")
         if getattr(self, "uncovered", None):
-            tr.write_line(f"{len(self.uncovered)} criteria have no test (fails the run with --trace-strict)",
-                          yellow=True)
+            tr.write_line(
+                f"{len(self.uncovered)} criteria have no test (fails the run with --trace-strict)", yellow=True
+            )

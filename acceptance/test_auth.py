@@ -10,6 +10,7 @@ verifies = pytest.mark.verifies
 
 # --- AUTH-01 Customer registration -------------------------------------------
 
+
 @verifies("AUTH-01.AC1", "API-01.AC2")
 def test_registering_with_valid_details_creates_the_account(api):
     details = toolshop.customer_details()
@@ -18,7 +19,8 @@ def test_registering_with_valid_details_creates_the_account(api):
 
     assert body["id"]
     assert {k: body[k] for k in ("first_name", "last_name", "email")} == {
-        k: details[k] for k in ("first_name", "last_name", "email")}
+        k: details[k] for k in ("first_name", "last_name", "email")
+    }
     assert "password" not in body
     # Side effect: the account really exists - the new credentials work.
     token = toolshop.login(api, details["email"], details["password"])
@@ -35,12 +37,15 @@ def test_registering_an_existing_email_is_refused(api, customer):
 
 
 @verifies("AUTH-01.AC3")
-@pytest.mark.parametrize("password, broken_rule", [
-    ("Sh0rt!", "at least 8 characters"),
-    ("alllowercase1!", "uppercase"),
-    ("NoDigitsHere!", "number"),
-    ("NoSymbols123", "symbol"),
-])
+@pytest.mark.parametrize(
+    "password, broken_rule",
+    [
+        ("Sh0rt!", "at least 8 characters"),
+        ("alllowercase1!", "uppercase"),
+        ("NoDigitsHere!", "number"),
+        ("NoSymbols123", "symbol"),
+    ],
+)
 def test_registering_with_a_weak_password_is_refused(api, password, broken_rule):
     body = expect(api.post("/users/register", json=toolshop.customer_details(password=password)), 422)
 
@@ -90,8 +95,11 @@ def test_names_with_special_characters_survive_a_round_trip(api):
 
 
 @verifies("AUTH-01.AC7")
-@pytest.mark.xfail(strict=True, reason="DEFECT: the deployed API registers 'not-an-email' as an email address "
-                                       "(observed 2026-11-29); spec declares format: email")
+@pytest.mark.xfail(
+    strict=True,
+    reason="DEFECT: the deployed API registers 'not-an-email' as an email address "
+    "(observed 2026-11-29); spec declares format: email",
+)
 def test_registering_with_an_invalid_email_is_refused(api):
     body = expect(api.post("/users/register", json=toolshop.customer_details(email="not-an-email")), 422)
 
@@ -100,12 +108,16 @@ def test_registering_with_an_invalid_email_is_refused(api):
 
 # --- AUTH-02 Login and session ----------------------------------------------
 
+
 @verifies("AUTH-02.AC1")
 def test_login_with_correct_credentials_issues_a_bearer_token(api):
     details = toolshop.register(api)
 
-    body = conforms(api.post("/users/login", json={"email": details["email"], "password": details["password"]}),
-                    "POST /users/login", 200)
+    body = conforms(
+        api.post("/users/login", json={"email": details["email"], "password": details["password"]}),
+        "POST /users/login",
+        200,
+    )
 
     assert body["access_token"]
     assert body["token_type"].lower() == "bearer"
@@ -143,16 +155,21 @@ def test_token_is_rejected_after_logout(api, customer):
 
 
 @verifies("AUTH-02.AC6")
-@pytest.mark.parametrize("token", [
-    "garbage",
-    # Well-formed JWT shape, signed with a key the server does not hold.
-    "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiJ9.c2lnbmF0dXJlLW5vdC12YWxpZA",
-], ids=["malformed", "forged"])
+@pytest.mark.parametrize(
+    "token",
+    [
+        "garbage",
+        # Well-formed JWT shape, signed with a key the server does not hold.
+        "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiJ9.c2lnbmF0dXJlLW5vdC12YWxpZA",  # secret-scan: allow (forged on purpose, no valid signature)
+    ],
+    ids=["malformed", "forged"],
+)
 def test_invalid_token_is_refused(api, token):
     expect(api.get("/users/me", token=token), 401)
 
 
 # --- AUTH-03 Authorization ---------------------------------------------------
+
 
 @verifies("AUTH-03.AC1")
 def test_customer_cannot_list_all_users(api, customer):

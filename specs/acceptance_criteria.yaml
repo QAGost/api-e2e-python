@@ -1,0 +1,272 @@
+# Acceptance criteria for the Toolshop REST API.
+#
+# This file is the source of truth for what the acceptance suite verifies.
+# Every test under acceptance/ must reference one or more criterion ids here
+# with @pytest.mark.verifies(...); every criterion should have at least one test
+# (enforced with --trace-strict).
+#
+# Source of the requirements: the published OpenAPI description
+#   https://api.practicesoftwaretesting.com/api/documentation
+# Where the deployed system and the spec disagree, the criterion states which
+# one it follows and why, in `notes`.
+
+system: Toolshop REST API
+spec: https://api.practicesoftwaretesting.com/docs?api-docs.json
+
+requirements:
+  - id: AUTH-01
+    title: Customer registration
+    source: POST /users/register
+    criteria:
+      - id: AUTH-01.AC1
+        text: >-
+          Given valid customer details, when the customer registers, then the
+          account is created (201) and the response returns the new id and the
+          submitted details, but never the password.
+      - id: AUTH-01.AC2
+        text: >-
+          Given an email address that is already registered, when someone
+          registers with it again, then registration is refused with 409 and an
+          error on the email field.
+      - id: AUTH-01.AC3
+        text: >-
+          Given a password that breaks the policy (min. 8 characters, upper- and
+          lowercase, a number and a symbol), when the customer registers, then
+          registration is refused with 422 and an error on the password field.
+      - id: AUTH-01.AC4
+        text: >-
+          Given a request missing a required field (first_name, last_name,
+          email, password), an empty body, or a body that is not valid JSON,
+          when the customer registers, then registration is refused with 422
+          and an error naming each missing field.
+      - id: AUTH-01.AC5
+        text: >-
+          Given a field longer than its documented maximum (first_name 40,
+          last_name 20), when the customer registers, then registration is
+          refused with 422 and an error on that field.
+      - id: AUTH-01.AC6
+        text: >-
+          Given names with accents, apostrophes and non-Latin characters, when
+          the customer registers, then the names are stored and returned
+          unchanged on a later profile request.
+      - id: AUTH-01.AC7
+        text: >-
+          Given an email value that is not an email address, when the customer
+          registers, then registration is refused with 422 and an error on the
+          email field (the spec declares format: email).
+
+  - id: AUTH-02
+    title: Customer login and session
+    source: POST /users/login, GET /users/me, GET /users/logout
+    criteria:
+      - id: AUTH-02.AC1
+        text: >-
+          Given a registered customer, when they log in with the correct
+          credentials, then they receive a Bearer access token with a positive
+          expiry.
+      - id: AUTH-02.AC2
+        text: >-
+          Given a registered customer, when they log in with a wrong password,
+          then login is refused with 401 and no token is issued.
+      - id: AUTH-02.AC3
+        text: >-
+          Given a valid access token, when the customer requests their own
+          profile, then the profile of that customer (and no other) is returned.
+      - id: AUTH-02.AC4
+        text: >-
+          Given no access token, when the profile is requested, then the request
+          is refused with 401.
+      - id: AUTH-02.AC5
+        text: >-
+          Given a customer who has logged out, when the old token is used again,
+          then it is refused with 401.
+      - id: AUTH-02.AC6
+        text: >-
+          Given a malformed or forged access token, when the profile is
+          requested, then the request is refused with 401.
+
+  - id: AUTH-03
+    title: Authorization of admin-only resources
+    source: GET /users, GET /reports/*
+    notes: >-
+      The spec marks these operations as secured but documents only 401; the
+      role rule (customers may not see other users or business reports) and its
+      403 status come from the system's role model and observed behaviour.
+    criteria:
+      - id: AUTH-03.AC1
+        text: >-
+          Given a logged-in customer (not an admin), when they request the list
+          of all users, then the request is refused with 403 and no user data
+          is returned.
+      - id: AUTH-03.AC2
+        text: >-
+          Given a logged-in customer (not an admin), when they request a sales
+          report, then the request is refused with 403.
+
+  - id: CAT-01
+    title: Product catalogue browsing
+    source: GET /products, GET /products/{productId}, GET /products/search
+    criteria:
+      - id: CAT-01.AC1
+        text: >-
+          When the product list is requested, then it is paginated: the page
+          holds at most per_page products, the paging metadata (current_page,
+          last_page, total) is consistent, and walking every page yields each
+          product exactly once.
+      - id: CAT-01.AC7
+        text: >-
+          When a page beyond the last page is requested, then the response is
+          200 with an empty data list and the same paging totals.
+      - id: CAT-01.AC2
+        text: >-
+          When products are sorted by price (asc or desc), then the page is
+          ordered by price in that direction.
+      - id: CAT-01.AC3
+        text: >-
+          When products are filtered to a price range, then every product
+          returned is priced within that range (inclusive).
+      - id: CAT-01.AC4
+        text: >-
+          When products are filtered by category, then every product returned
+          belongs to that category.
+      - id: CAT-01.AC5
+        text: >-
+          Given a product id from the list, when that product is requested, then
+          its details match the list entry; given an unknown id, the response is
+          404.
+      - id: CAT-01.AC6
+        text: >-
+          When products are searched by a term, then at least one product is
+          returned and every product returned has the term in its name (case
+          insensitive).
+      - id: CAT-01.AC8
+        text: >-
+          When products are searched with markup, quotes or SQL/LIKE wildcard
+          characters, then the response is 200 with no matches and no error.
+
+  - id: CART-01
+    title: Shopping cart
+    source: POST /carts, POST /carts/{id}, GET /carts/{cartId}, PUT /carts/{cartId}/product/quantity, DELETE /carts/{cartId}/product/{productId}
+    criteria:
+      - id: CART-01.AC1
+        text: >-
+          When an anonymous visitor creates a cart, then a cart id is returned
+          (201) and the cart can be retrieved, empty.
+      - id: CART-01.AC2
+        text: >-
+          Given a cart, when a product is added with a quantity, then the cart
+          holds one line for that product with that quantity.
+      - id: CART-01.AC3
+        text: >-
+          Given a product already in the cart, when it is added again, then the
+          quantities are combined in the existing line rather than a second line.
+      - id: CART-01.AC4
+        text: >-
+          Given a product in the cart, when its quantity is updated, then the
+          line holds the new quantity; sending the same update again leaves the
+          cart in the same state (idempotent).
+      - id: CART-01.AC5
+        text: >-
+          Given a cart with several products, when one product is removed, then
+          only that product's line disappears; removing it again succeeds and
+          changes nothing (idempotent).
+      - id: CART-01.AC6
+        text: >-
+          When a product is added with a quantity below 1, or a product id that
+          does not exist, then the request is refused with 422 and the cart is
+          unchanged.
+      - id: CART-01.AC7
+        text: >-
+          When a cart id that does not exist is requested, then the response is
+          404.
+      - id: CART-01.AC8
+        text: >-
+          Given a cart, when it is deleted, then it can no longer be retrieved
+          (404) and deleting it again returns 404.
+
+  - id: PAY-01
+    title: Payment validation
+    source: POST /payment/check
+    criteria:
+      - id: PAY-01.AC1
+        text: >-
+          Given well-formed credit card details with a future expiry date, when
+          the payment is checked, then it is accepted.
+      - id: PAY-01.AC2
+        text: >-
+          Given credit card details with an invalid number, CVV and a past
+          expiry date, when the payment is checked, then it is refused with 422
+          and an error for each invalid field.
+      - id: PAY-01.AC3
+        text: >-
+          Given a payment method outside the supported set (bank-transfer,
+          cash-on-delivery, credit-card, buy-now-pay-later, gift-card), when the
+          payment is checked, then it is refused with 422.
+
+  - id: ORD-01
+    title: Checkout (customer order)
+    source: POST /invoices, GET /invoices, GET /invoices/{invoiceId}, GET /postcode-lookup
+    notes: >-
+      The OpenAPI description documents 200 for POST /invoices; the deployed
+      system returns 201 Created. AC1 accepts 201, the correct status for a
+      created resource; the spec discrepancy is listed under Findings in the
+      README.
+    criteria:
+      - id: ORD-01.AC1
+        text: >-
+          Given a logged-in customer with a filled cart and a valid billing
+          address, when they place the order, then an invoice is created (201)
+          for that customer with an invoice number of the form INV-<digits>.
+      - id: ORD-01.AC2
+        text: >-
+          Given an order placed from a cart, then the invoice total equals the
+          sum of unit price x quantity of the cart lines (no discounts applied).
+      - id: ORD-01.AC3
+        text: >-
+          Given a customer who has placed an order, when they list their
+          invoices, then the new invoice is included, and it can be retrieved
+          by id.
+      - id: ORD-01.AC4
+        text: >-
+          Given an invoice of one customer, when a different customer requests
+          it by id, then the response is 404 and no invoice data is returned.
+      - id: ORD-01.AC5
+        text: >-
+          Given no access token, when an order is placed, then it is refused
+          with 401.
+      - id: ORD-01.AC6
+        text: >-
+          Given a billing address whose city does not belong to the given
+          country, when the order is placed, then it is refused with 422 and an
+          error on billing_country.
+
+  - id: API-01
+    title: HTTP contract (cross-cutting)
+    source: OpenAPI description (pinned copy in specs/openapi.json), RFC 9110
+    notes: >-
+      Responses are checked against specs/openapi.json, a pinned copy of the
+      published spec, so a change in either the spec or the system shows up as
+      a failure rather than passing silently. AC5's threshold is an assumed
+      service level, not a published one: confirm it with the product owner
+      and set it with TOOLSHOP_MAX_RESPONSE_SECONDS.
+    criteria:
+      - id: API-01.AC1
+        text: >-
+          Every response with a body, success or error, declares
+          Content-Type application/json and carries a JSON body.
+      - id: API-01.AC2
+        text: >-
+          Successful responses for products, product lists, carts, users and
+          invoices conform to the response schemas in the OpenAPI description.
+      - id: API-01.AC3
+        text: >-
+          When a route is called with a method it does not support, then the
+          response is 405.
+      - id: API-01.AC4
+        text: >-
+          A 405 response names the supported methods in an Allow header
+          (RFC 9110 section 15.5.6).
+      - id: API-01.AC5
+        text: >-
+          Catalogue reads (product list, product detail, search) each respond
+          within the agreed threshold (default 3 seconds).

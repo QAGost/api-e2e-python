@@ -1,0 +1,16 @@
+[project]
+name = "api-e2e-python"
+version = "0.1.0"
+description = "Requirement-driven, black-box acceptance tests for the Toolshop REST API"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["acceptance", "traceability/tests", "mutation/tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers --junitxml=reports/junit.xml"
+xfail_strict = true
+# Traceability plugin (traceability/pytest_plugin.py)
+requirements_file = "specs/acceptance_criteria.yaml"
+trace_paths = ["acceptance"]
+trace_report_dir = "reports"
+trace_strict = true

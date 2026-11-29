@@ -3,6 +3,7 @@
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import ClassVar
 
 import pytest
 import requests
@@ -14,7 +15,7 @@ from mutation.proxy import TEST_HEADER, MutatingProxy
 
 class Upstream(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    seen_headers: dict = {}
+    seen_headers: ClassVar[dict] = {}
 
     def log_message(self, *a):
         pass

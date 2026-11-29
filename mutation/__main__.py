@@ -67,7 +67,10 @@ def run_pytest(proxy_url: str, tests: list[str], workdir: Path, stop_first: bool
         cmd.append("-x")
     env = {k: v for k, v in os.environ.items() if k != "GITHUB_STEP_SUMMARY"}  # inner runs: no job-summary spam
     env["PYTHONIOENCODING"] = "utf-8"
-    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+    # check=False: a failing inner run is a result (killed mutant), not an error; the exit code is read below.
+    proc = subprocess.run(
+        cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, check=False
+    )
     if proc.returncode not in (0, 1):
         sys.stderr.write(proc.stdout[-3000:] + proc.stderr[-3000:])
     return proc.returncode, junit
@@ -244,8 +247,10 @@ def write_observed(out: Path, target: str, observed: dict[str, set], samples: di
     lines = [
         "# Observed responses",
         "",
-        f"Every (operation, status) the acceptance suite triggered on {target} during the mutation baseline "
-        f"({dt.datetime.now(dt.UTC):%Y-%m-%d %H:%M UTC}). A mutant only fires on a pair listed here.",
+        (
+            f"Every (operation, status) the acceptance suite triggered on {target} during the mutation baseline "
+            f"({dt.datetime.now(dt.UTC):%Y-%m-%d %H:%M UTC}). A mutant only fires on a pair listed here."
+        ),
         "",
         "| Operation | Status | In the spec? | Tests that trigger it |",
         "|---|---:|---|---:|",
@@ -256,8 +261,10 @@ def write_observed(out: Path, target: str, observed: dict[str, set], samples: di
             "",
             "## Sample responses",
             "",
-            "The first response seen for each pair, shortened (two list items, long strings cut, secrets "
-            "redacted). Use these for field names and shapes: they are what the system really returns.",
+            (
+                "The first response seen for each pair, shortened (two list items, long strings cut, secrets "
+                "redacted). Use these for field names and shapes: they are what the system really returns."
+            ),
             "",
         ]
         for (op, st), _ in rows:
@@ -304,8 +311,10 @@ def write_reports(out: Path, target: str, results: list[dict]) -> None:
         "",
         f"**Target:** {target} · **Run:** {finished}",
         "",
-        f"**{counts[KILLED]} of {counts[KILLED] + counts[SURVIVED]} mutants killed.** "
-        "A surviving mutant is a fault the acceptance suite would let through.",
+        (
+            f"**{counts[KILLED]} of {counts[KILLED] + counts[SURVIVED]} mutants killed.** "
+            "A surviving mutant is a fault the acceptance suite would let through."
+        ),
         "",
     ]
     survivors = [

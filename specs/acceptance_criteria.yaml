@@ -105,7 +105,12 @@ requirements:
 
   - id: CAT-01
     title: Product catalogue browsing
-    source: GET /products, GET /products/{productId}, GET /products/search
+    source: GET /products, GET /products/{productId}, GET /products/search, QUERY /products/search
+    notes: >-
+      QUERY is the HTTP method for a safe request with a body (the search term
+      travels in JSON instead of the URL). Observed, not a criterion: a QUERY
+      body without q, which the spec marks as required, returns 200 with no
+      results rather than an error; the spec documents only 200 and 415.
     criteria:
       - id: CAT-01.AC1
         text: >-
@@ -143,6 +148,16 @@ requirements:
         text: >-
           When products are searched with markup, quotes or SQL/LIKE wildcard
           characters, then the response is 200 with no matches and no error.
+      - id: CAT-01.AC9
+        text: >-
+          When products are searched with the QUERY method and the term in a
+          JSON body, then the result is the same as the GET search for that
+          term: the same products, in the same order, with the same total.
+      - id: CAT-01.AC10
+        text: >-
+          When a QUERY search is sent with a body that is not
+          application/json, then it is refused with 415 and a message naming
+          the required content type.
 
   - id: CART-01
     title: Shopping cart

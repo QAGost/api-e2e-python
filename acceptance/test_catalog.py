@@ -91,6 +91,28 @@ def test_search_returns_only_products_matching_the_term(api, term):
     assert [n for n in names if term.lower() not in n.lower()] == []
 
 
+@verifies("CAT-01.AC9", "API-01.AC2")
+@pytest.mark.parametrize("term", ["hammer", "PLIERS"])
+def test_query_search_matches_get_search(api, term):
+    via_get = expect(api.get("/products/search", params={"q": term}), 200)
+
+    via_query = conforms(api.query("/products/search", json={"q": term}), "QUERY /products/search", 200)
+
+    assert via_query["data"], f"expected the catalogue to contain a {term}"
+    assert [p["id"] for p in via_query["data"]] == [p["id"] for p in via_get["data"]]
+    assert via_query["total"] == via_get["total"]
+
+
+@verifies("CAT-01.AC10")
+@pytest.mark.parametrize("content_type", ["text/plain", "application/x-www-form-urlencoded"])
+def test_query_search_requires_a_json_body(api, content_type):
+    response = api.query("/products/search", data="q=hammer", headers={"Content-Type": content_type})
+
+    body = expect(response, 415)
+
+    assert "application/json" in body["message"]
+
+
 @verifies("CAT-01.AC8")
 @pytest.mark.parametrize("term", ["<script>alert(1)</script>", "' OR '1'='1", "%", "_"])
 def test_search_with_special_characters_is_handled(api, term):

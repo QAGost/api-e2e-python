@@ -58,6 +58,10 @@ class ApiClient:
     def delete(self, path, **kw):
         return self.request("DELETE", path, **kw)
 
+    def query(self, path, **kw):
+        """HTTP QUERY: a safe, idempotent request that carries its criteria in the body."""
+        return self.request("QUERY", path, **kw)
+
     def describe_exchanges(self) -> str:
         """Human-readable dump of the recent requests, for failure reports."""
         blocks = []

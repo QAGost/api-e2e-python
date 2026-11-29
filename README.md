@@ -62,13 +62,30 @@ For each criterion the tests check four things:
 - **The response contract:** the status code, a JSON content type, and the body against the schema in the pinned OpenAPI description ([contract.py](acceptance/support/contract.py)).
 - **Data and side effects:** a follow-up call confirms the change actually happened. A registered account can log in, a cart line can be read back, a deleted cart returns 404, and a placed order appears in the customer's list but not in another customer's.
 - **Behaviour rules:** idempotency of PUT and DELETE, 401 for missing or bad tokens, 403 for admin-only resources, 422 validation, 404 for unknown ids, 405 for unsupported methods, and 409 for duplicates.
-- **Edge cases and non-functional behaviour:** pagination across all pages and past the last one, filtering, and special characters in search and in names. Also oversized fields, empty or malformed bodies, and a response-time threshold.
+- **Edge cases and non-functional behaviour:** pagination across all pages and past the last one, filtering, and special characters in search and in names. Also oversized fields and empty or malformed bodies. Response times are covered by the k6 load tests; see [Performance criteria](#performance-criteria-k6).
 
 Some things are deliberately not tested:
 
 - **`Location` header on 201:** the API doesn't promise it, so asserting it would test a promise that was never made.
 - **Rate limiting (429):** triggering it means flooding a shared public system.
 - **Admin write operations (brands, categories, products):** these would change the shared catalogue that other users depend on.
+
+## Performance criteria (k6)
+
+Response times are requirement `PERF-01` in the same criteria file, but pytest doesn't verify them. Timing a single request proves little and flakes on shared infrastructure. The k6 tests in [k6-toolshop-load](https://github.com/QAGost/k6-toolshop-load) verify them instead:
+
+- **Thresholds carry criterion ids:** each k6 threshold names the criterion it verifies, and every k6 run writes an evidence file, `smoke.criteria.json`, with the outcome and measured value per criterion.
+- **The matrix reads evidence files:** the traceability plugin reads any such file in `reports/external/`, or wherever `--external-results` points. A criterion with no evidence shows as "not run", not "uncovered".
+- **CI fetches the latest evidence:** the acceptance workflow downloads the latest successful k6 smoke result before running.
+
+To add your own evidence locally:
+
+```sh
+k6 run ../k6-toolshop-load/scripts/smoke.js      # in the k6 repo; writes smoke.criteria.json
+pytest --external-results=../k6-toolshop-load/smoke.criteria.json   # keep the '=': see below
+```
+
+Write the option with `=`. pytest chooses its root directory from any argument that looks like a path, and that includes an option's value given as a separate word. A separate `../...` would move the root up a folder, and the run would lose its configuration.
 
 ## Measuring test quality: response mutation testing
 

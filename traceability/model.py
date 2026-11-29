@@ -24,7 +24,8 @@ class Criterion:
     id: str
     text: str
     requirement_id: str
-    tests: dict[str, str] = field(default_factory=dict)  # nodeid -> outcome
+    tests: dict[str, str] = field(default_factory=dict)  # nodeid (or external check) -> outcome
+    verified_by: str | None = None  # an external tool (e.g. "k6") instead of pytest
 
     @property
     def status(self) -> str:
@@ -49,6 +50,7 @@ class Requirement:
     source: str
     notes: str
     criteria: list[Criterion]
+    verified_by: str | None = None
 
 
 class RequirementsError(ValueError):
@@ -83,7 +85,14 @@ def load(path: Path) -> tuple[dict, list[Requirement]]:
             seen.add(cid)
             if not (c.get("text") or "").strip():
                 problems.append(f"criterion {cid} has no text")
-            criteria.append(Criterion(id=cid, text=" ".join(c.get("text", "").split()), requirement_id=rid))
+            criteria.append(
+                Criterion(
+                    id=cid,
+                    text=" ".join(c.get("text", "").split()),
+                    requirement_id=rid,
+                    verified_by=r.get("verified_by"),
+                )
+            )
         if not criteria:
             problems.append(f"requirement {rid} has no acceptance criteria")
         requirements.append(
@@ -93,6 +102,7 @@ def load(path: Path) -> tuple[dict, list[Requirement]]:
                 source=r.get("source", ""),
                 notes=" ".join((r.get("notes") or "").split()),
                 criteria=criteria,
+                verified_by=r.get("verified_by"),
             )
         )
     if problems:

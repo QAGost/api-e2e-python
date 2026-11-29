@@ -15,11 +15,22 @@ What it produces after the run (in --trace-report-dir, default reports/):
                        GitHub Actions job summary when run there)
 
 With --trace-strict the run fails if any criterion has no test.
+
+Criteria of a requirement marked `verified_by: <tool>` are verified outside pytest (e.g.
+by k6). Their evidence is read from JSON files (--external-results, default
+reports/external/*.json) of the form:
+
+    {"tool": "k6", "source": "...", "finished_at": "...",
+     "results": [{"criterion": "PERF-01.AC1", "check": "...", "outcome": "passed",
+                  "observed": "237 ms"}]}
+
+Without a file, such criteria show as "not run" rather than "uncovered".
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import glob
 import json
 import os
 from pathlib import Path
@@ -47,6 +58,17 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addini("trace_paths", "test paths whose tests must declare @verifies", type="args", default=["acceptance"])
     parser.addini("trace_report_dir", "where to write the traceability matrix", default="reports")
     parser.addini("trace_strict", "fail the run when a criterion has no test", type="bool", default=False)
+    # Pass as --external-results=PATH (one token): pytest picks its rootdir from path-like
+    # arguments, and a separate "../x" value would be taken for one.
+    group.addoption(
+        "--external-results",
+        action="append",
+        metavar="GLOB",
+        help="evidence files from tools other than pytest (default: ini trace_external_results)",
+    )
+    parser.addini(
+        "trace_external_results", "globs of external evidence files", type="args", default=["reports/external/*.json"]
+    )
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -75,6 +97,41 @@ class Traceability:
         self.meta: dict[str, str] = {}
         root = config.rootpath
         self.traced_paths = [(root / p).resolve() for p in config.getini("trace_paths")]
+        self._load_external_evidence()
+
+    def _load_external_evidence(self) -> None:
+        for c in self.criteria.values():
+            if c.verified_by:
+                c.tests[f"{c.verified_by}: no result file"] = "not run"
+        patterns = self.config.getoption("--external-results") or self.config.getini("trace_external_results")
+        # glob.glob, not Path.glob: patterns may be absolute or climb out of the repo
+        # (--external-results ../k6-toolshop-load/smoke.criteria.json).
+        files = sorted(
+            {Path(f).resolve() for pattern in patterns for f in glob.glob(str(self.config.rootpath / pattern))}
+        )
+        problems, sources = [], []
+        for path in files:
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                results = data["results"]
+            except (ValueError, KeyError) as e:
+                problems.append(f"{path}: not an evidence file ({e})")
+                continue
+            tool = data.get("tool", path.stem)
+            sources.append(f"{tool}: {data.get('source', path.name)} ({data.get('finished_at', 'time unknown')})")
+            for r in results:
+                criterion = self.criteria.get(r.get("criterion"))
+                if criterion is None:
+                    problems.append(f"{path}: unknown criterion id {r.get('criterion')!r}")
+                    continue
+                criterion.tests.pop(f"{criterion.verified_by}: no result file", None)
+                observed = f" = {r['observed']}" if r.get("observed") else ""
+                outcome = r.get("outcome") if r.get("outcome") in ("passed", "failed", "not run") else "error"
+                criterion.tests[f"{tool}: {r.get('check', '?')}{observed}"] = outcome
+        if problems:
+            raise pytest.UsageError("external evidence rejected:\n  " + "\n  ".join(problems))
+        if sources:
+            self.meta["external"] = "; ".join(sources)
 
     def _is_traced(self, item: pytest.Item) -> bool:
         p = Path(item.path).resolve()
@@ -132,6 +189,8 @@ class Traceability:
         for nodeid, cids in self.item_criteria.items():
             for cid in cids:
                 self.criteria[cid].tests[nodeid] = self.outcomes.get(nodeid, "not run")
+        # External evidence counts as covered for the strict check, so a run is only strict about
+        # the criteria pytest itself is responsible for.
 
         meta = {**self.meta, "finished_at": dt.datetime.now(dt.UTC).strftime("%Y-%m-%d %H:%M UTC")}
         out_dir = Path(self.config.getoption("--trace-report-dir") or self.config.getini("trace_report_dir"))

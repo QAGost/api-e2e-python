@@ -41,6 +41,21 @@ jobs:
 
       - run: pip install -r requirements-lock.txt
 
+      # PERF-01 is verified by k6 in k6-toolshop-load. Fetch the evidence of its latest successful
+      # smoke run on main, so the matrix shows the performance criteria next to the functional
+      # ones. Optional: without it, PERF-01 shows as "not run" and this job still passes.
+      - name: Fetch latest k6 performance evidence
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh run list -R QAGost/k6-toolshop-load --workflow Smoke --branch main --status success             --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ -z "$run_id" ]; then
+            echo "::warning::no successful k6 smoke run on main yet; PERF-01 will show as not run"
+            exit 0
+          fi
+          gh run download "$run_id" -R QAGost/k6-toolshop-load --name perf-criteria --dir reports/external             || echo "::warning::could not download k6 evidence from run $run_id; PERF-01 will show as not run"
+
       - name: Run acceptance suite
         env:
           # Input passed through env, never interpolated into the script (no injection).

@@ -129,3 +129,95 @@ def test_invalid_requirements_file_is_a_usage_error(pytester: pytest.Pytester):
 
     assert result.ret == pytest.ExitCode.USAGE_ERROR
     result.stderr.fnmatch_lines(["*must be prefixed with its requirement id*"])
+
+
+EXTERNAL = """
+system: Demo
+requirements:
+  - id: R-1
+    title: Tested by pytest
+    source: GET /demo
+    criteria:
+      - {id: R-1.AC1, text: passes}
+  - id: P-1
+    title: Tested by k6
+    source: GET /demo
+    verified_by: k6
+    criteria:
+      - {id: P-1.AC1, text: fast enough}
+      - {id: P-1.AC2, text: rarely fails}
+"""
+
+
+@pytest.fixture
+def external_project(pytester: pytest.Pytester):
+    pytester.makefile(".yaml", criteria=EXTERNAL)
+    pytester.makeini("""
+        [pytest]
+        requirements_file = criteria.yaml
+        trace_paths = suite
+        trace_report_dir = out
+        trace_external_results = evidence/*.json
+    """)
+    pytester.mkdir("suite")
+    (pytester.path / "suite" / "test_a.py").write_text(
+        "import pytest\n@pytest.mark.verifies('R-1.AC1')\ndef test_ok(): pass\n"
+    )
+    pytester.mkdir("evidence")
+    return pytester
+
+
+def evidence(project, results):
+    data = {"tool": "k6", "source": "scripts/smoke.js", "finished_at": "2026-11-29T21:00:00Z", "results": results}
+    (project.path / "evidence" / "smoke.criteria.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_external_criteria_without_evidence_are_not_run_not_uncovered(external_project):
+    result = run(external_project, "--trace-strict")
+
+    assert result.ret == pytest.ExitCode.OK
+    m = matrix(external_project)
+    assert m["P-1.AC1"]["status"] == "not run"
+    assert m["P-1.AC1"]["tests"] == [{"nodeid": "k6: no result file", "outcome": "not run"}]
+
+
+def test_external_evidence_rolls_up_to_its_criteria(external_project):
+    evidence(
+        external_project,
+        [
+            {"criterion": "P-1.AC1", "check": "p(95)<1500", "outcome": "passed", "observed": "237 ms"},
+            {"criterion": "P-1.AC2", "check": "rate<0.01", "outcome": "failed", "observed": "3.00 %"},
+        ],
+    )
+
+    run(external_project)
+
+    m = matrix(external_project)
+    assert m["P-1.AC1"]["status"] == "passing"
+    assert m["P-1.AC2"]["status"] == "failing"
+    assert m["P-1.AC1"]["tests"] == [{"nodeid": "k6: p(95)<1500 = 237 ms", "outcome": "passed"}]
+    md = (external_project.path / "out" / "traceability.md").read_text(encoding="utf-8")
+    assert "External evidence:** k6: scripts/smoke.js" in md
+    assert "verified by **k6**" in md
+
+
+def test_evidence_naming_an_unknown_criterion_is_a_usage_error(external_project):
+    evidence(external_project, [{"criterion": "P-9.AC1", "check": "x", "outcome": "passed"}])
+
+    result = run(external_project)
+
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stderr.fnmatch_lines(["*unknown criterion id 'P-9.AC1'*"])
+
+
+def test_evidence_outside_the_project_via_option(external_project):
+    outside = external_project.path.parent / f"{external_project.path.name}-k6.criteria.json"
+    outside.write_text(
+        json.dumps({"tool": "k6", "results": [{"criterion": "P-1.AC1", "check": "p(95)<1500", "outcome": "passed"}]}),
+        encoding="utf-8",
+    )
+
+    # One token with "=": pytest derives its rootdir from path-like arguments, option values included.
+    run(external_project, f"--external-results=../{outside.name}")
+
+    assert matrix(external_project)["P-1.AC1"]["status"] == "passing"

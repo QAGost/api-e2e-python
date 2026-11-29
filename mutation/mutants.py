@@ -352,6 +352,32 @@ def _(ex, m):
     return True
 
 
+@mutant(
+    "QUERY-SEARCH-DIVERGES",
+    "CAT-01.AC9",
+    "QUERY /products/search",
+    200,
+    "the QUERY search drops its last match, so it no longer agrees with the GET search",
+)
+def _(ex, m):
+    data = _page(ex)
+    if not data or len(data) < 2:
+        return False
+    data.pop()
+    return True
+
+
+status_flip(
+    "QUERY-ACCEPTS-ANY-BODY",
+    "CAT-01.AC10",
+    "QUERY /products/search",
+    415,
+    200,
+    "a QUERY search with a non-JSON body is accepted",
+    body={"current_page": 1, "data": [], "total": 0},
+)
+
+
 # --- CART-01 Cart --------------------------------------------------------------
 
 status_flip(

@@ -20,8 +20,13 @@ class Upstream(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    seen_method = None
+
     def do_GET(self):
         Upstream.seen_headers = dict(self.headers)
+        Upstream.seen_method = self.command
+        if self.headers.get("Content-Length"):
+            self.rfile.read(int(self.headers["Content-Length"]))
         if self.path.startswith("/products/missing"):
             status, body = 404, {"message": "Requested item not found"}
         elif self.path.startswith("/products/search"):
@@ -34,6 +39,8 @@ class Upstream(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
         self.wfile.write(payload)
+
+    do_QUERY = do_GET
 
 
 @pytest.fixture
@@ -58,6 +65,14 @@ def test_without_a_mutant_the_proxy_is_transparent(proxy):
     assert r.json() == {"id": "1", "name": "Hammer", "price": 9.5}
     assert TEST_HEADER not in Upstream.seen_headers
     assert proxy.state.observed["acceptance/test_x.py::test_y[1]"] == {("GET /products/{productId}", 200)}
+
+
+def test_query_method_is_forwarded(proxy):
+    r = requests.request("QUERY", proxy.url + "/products/search", json={"q": "hammer"}, headers={TEST_HEADER: "t"})
+
+    assert r.status_code == 200
+    assert Upstream.seen_method == "QUERY"
+    assert proxy.state.observed["t"] == {("QUERY /products/search", 200)}
 
 
 def test_literal_paths_win_over_parameters(proxy):
@@ -115,6 +130,7 @@ def test_catalogue_ids_are_unique_and_target_real_criteria():
         ("POST", "/carts/01AB", "POST /carts/{id}"),
         ("GET", "/carts/01AB", "GET /carts/{cartId}"),
         ("GET", "/products/search", "GET /products/search"),
+        ("QUERY", "/products/search", "QUERY /products/search"),
         ("DELETE", "/products", "DELETE /products"),  # unsupported method still maps to the template
     ],
 )

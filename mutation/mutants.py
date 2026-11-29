@@ -586,9 +586,3 @@ status_flip(
     "an unsupported method answers 404 instead of 405",
     body={"message": "Not found"},
 )
-
-
-@mutant("SEARCH-SLOW", "API-01.AC5", "GET /products/search", 200, "search responds in 4 seconds")
-def _(ex, m):
-    ex.delay = 4.0
-    return True

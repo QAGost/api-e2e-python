@@ -31,6 +31,7 @@ def to_json(header: dict, meta: dict, requirements: list[Requirement]) -> dict:
                 "id": r.id,
                 "title": r.title,
                 "source": r.source,
+                "verified_by": r.verified_by,
                 "notes": r.notes or None,
                 "criteria": [
                     {
@@ -67,6 +68,8 @@ def to_markdown(header: dict, meta: dict, requirements: list[Requirement], mutat
     out = [f"# Acceptance traceability: {header.get('system', '')}".rstrip(": "), ""]
     facts = [f"**Target:** {meta['target']}" if meta.get("target") else None, f"**Run:** {meta['finished_at']}"]
     out += [" · ".join(f for f in facts if f), ""]
+    if meta.get("external"):
+        out += [f"**External evidence:** {meta['external']}", ""]
     out.append(
         f"**{counts.get(PASSING, 0)} of {total} acceptance criteria passing.** "
         + ", ".join(f"{counts[s]} {s}" for s in STATUS_ORDER[1:] if counts.get(s))
@@ -87,7 +90,8 @@ def to_markdown(header: dict, meta: dict, requirements: list[Requirement], mutat
         out.append(f"| [{r.id}](#{r.id.lower()}) {r.title} | {len(r.criteria)} | {cells} |")
 
     for r in requirements:
-        out += ["", f"## {r.id}", "", f"**{r.title}** · source: `{r.source}`"]
+        verified = f" · verified by **{r.verified_by}**" if r.verified_by else ""
+        out += ["", f"## {r.id}", "", f"**{r.title}** · source: `{r.source}`{verified}"]
         if r.notes:
             out += ["", f"> {r.notes}"]
         mut = mutation is not None

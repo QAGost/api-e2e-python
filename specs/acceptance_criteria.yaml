@@ -261,9 +261,9 @@ requirements:
     notes: >-
       Responses are checked against specs/openapi.json, a pinned copy of the
       published spec, so a change in either the spec or the system shows up as
-      a failure rather than passing silently. AC5's threshold is an assumed
-      service level, not a published one: confirm it with the product owner
-      and set it with TOOLSHOP_MAX_RESPONSE_SECONDS.
+      a failure rather than passing silently. Response times are not part of
+      this requirement: see PERF-01, verified by load tests rather than by
+      timing single requests.
     criteria:
       - id: API-01.AC1
         text: >-
@@ -281,7 +281,41 @@ requirements:
         text: >-
           A 405 response names the supported methods in an Allow header
           (RFC 9110 section 15.5.6).
-      - id: API-01.AC5
+
+  - id: PERF-01
+    title: Catalogue browsing performance
+    source: GET /products, GET /products/{productId}, QUERY /products/search
+    verified_by: k6
+    evidence: https://github.com/QAGost/k6-toolshop-load
+    notes: >-
+      Verified by the k6 tests in k6-toolshop-load, not by pytest: each k6
+      threshold carries one of these criterion ids, and every k6 run writes
+      the outcome per criterion to an evidence file (smoke.criteria.json). The acceptance
+      workflow downloads the latest smoke result into reports/external/;
+      without it these criteria show as "not run". "Browsing" means the k6
+      journey (list, open a product, search), from the 1-user smoke run up to
+      the browse load of 3 concurrent users with think time; the public demo
+      site is never put under heavier load. The limits are the initial
+      targets set when the load tests were written, not a published service
+      level: confirm them with the product owner.
+    criteria:
+      - id: PERF-01.AC1
         text: >-
-          Catalogue reads (product list, product detail, search) each respond
-          within the agreed threshold (default 3 seconds).
+          While shoppers browse the catalogue, the 95th percentile response
+          time of product-list requests stays under 1500 ms.
+      - id: PERF-01.AC2
+        text: >-
+          While shoppers browse the catalogue, the 95th percentile response
+          time of product-detail requests stays under 1500 ms.
+      - id: PERF-01.AC3
+        text: >-
+          While shoppers browse the catalogue, the 95th percentile response
+          time of search requests stays under 2000 ms.
+      - id: PERF-01.AC4
+        text: >-
+          While shoppers browse the catalogue, fewer than 1% of requests fail.
+      - id: PERF-01.AC5
+        text: >-
+          While shoppers browse the catalogue, more than 99% of the journey's
+          correctness checks pass: answers stay right under load, not only
+          fast.

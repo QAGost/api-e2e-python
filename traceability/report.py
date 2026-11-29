@@ -74,8 +74,10 @@ def to_markdown(header: dict, meta: dict, requirements: list[Requirement], mutat
     if mutation:
         out += [
             "",
-            f"Mutation column: from `python -m mutation` run of {mutation.get('finished_at')} "
-            f"(not this run). It shows how many injected faults aimed at the criterion the tests caught.",
+            (
+                f"Mutation column: from `python -m mutation` run of {mutation.get('finished_at')} "
+                f"(not this run). It shows how many injected faults aimed at the criterion the tests caught."
+            ),
         ]
     out += ["", "| Requirement | Criteria | " + " | ".join(s.capitalize() for s in STATUS_ORDER) + " |"]
     out.append("|---|---:|" + "---:|" * len(STATUS_ORDER))

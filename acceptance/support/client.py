@@ -23,8 +23,13 @@ class ApiClient:
         self.session = requests.Session()
         self.session.headers.update({"Accept": "application/json", "User-Agent": "api-e2e-python acceptance suite"})
         # Retry transient gateway errors on idempotent methods only; never retry a POST.
-        retry = Retry(total=2, backoff_factor=1, status_forcelist=[502, 503, 504],
-                      allowed_methods={"GET", "PUT", "DELETE", "HEAD", "OPTIONS"}, raise_on_status=False)
+        retry = Retry(
+            total=2,
+            backoff_factor=1,
+            status_forcelist=[502, 503, 504],
+            allowed_methods={"GET", "PUT", "DELETE", "HEAD", "OPTIONS"},
+            raise_on_status=False,
+        )
         self.session.mount("https://", HTTPAdapter(max_retries=retry))
         self.session.mount("http://", HTTPAdapter(max_retries=retry))
 
@@ -32,8 +37,9 @@ class ApiClient:
         headers = dict(kwargs.pop("headers", None) or {})
         if token:
             headers["Authorization"] = f"Bearer {token}"
-        response = self.session.request(method, self.base_url + path, headers=headers,
-                                        timeout=self.timeout, allow_redirects=False, **kwargs)
+        response = self.session.request(
+            method, self.base_url + path, headers=headers, timeout=self.timeout, allow_redirects=False, **kwargs
+        )
         self.exchanges.append(response)
         return response
 

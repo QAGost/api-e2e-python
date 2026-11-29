@@ -19,10 +19,14 @@ VALID_CARD = {
 
 # --- PAY-01 Payment validation ---------------------------------------------
 
+
 @verifies("PAY-01.AC1")
 def test_valid_credit_card_is_accepted(api):
-    body = conforms(api.post("/payment/check", json={"payment_method": "credit-card", "payment_details": VALID_CARD}),
-                    "POST /payment/check", 200)
+    body = conforms(
+        api.post("/payment/check", json={"payment_method": "credit-card", "payment_details": VALID_CARD}),
+        "POST /payment/check",
+        200,
+    )
 
     assert "success" in body["message"].lower()
 
@@ -37,13 +41,17 @@ def test_invalid_credit_card_details_are_refused_per_field(api):
 
 
 @verifies("PAY-01.AC3")
-@pytest.mark.xfail(strict=True, reason="DEFECT: the deployed API accepts an unsupported payment_method "
-                                       "(observed 2026-11-29); spec restricts it to an enum")
+@pytest.mark.xfail(
+    strict=True,
+    reason="DEFECT: the deployed API accepts an unsupported payment_method "
+    "(observed 2026-11-29); spec restricts it to an enum",
+)
 def test_unsupported_payment_method_is_refused(api):
     expect(api.post("/payment/check", json={"payment_method": "bitcoin", "payment_details": {}}), 422)
 
 
 # --- ORD-01 Checkout ---------------------------------------------------------
+
 
 @pytest.fixture
 def filled_cart(api, cart, products):
@@ -57,8 +65,9 @@ def filled_cart(api, cart, products):
 @pytest.fixture
 def placed_order(api, customer, filled_cart):
     cart_id, expected_total = filled_cart
-    response = api.post("/invoices", token=customer.token,
-                        json=toolshop.order_request(cart_id, toolshop.billing_address(api)))
+    response = api.post(
+        "/invoices", token=customer.token, json=toolshop.order_request(cart_id, toolshop.billing_address(api))
+    )
     return response, expected_total
 
 
@@ -124,9 +133,12 @@ def test_order_with_mismatched_city_and_country_is_refused(api, customer, filled
 
 
 @verifies("API-01.AC2")
-@pytest.mark.xfail(strict=True, reason="DEFECT (contract drift): invoices return null for additional_discount_percentage, "
-                                       "status_message and line discount fields, which the spec declares as "
-                                       "non-nullable number/string (observed 2026-11-29)")
+@pytest.mark.xfail(
+    strict=True,
+    reason="DEFECT (contract drift): invoices return null for additional_discount_percentage, "
+    "status_message and line discount fields, which the spec declares as "
+    "non-nullable number/string (observed 2026-11-29)",
+)
 def test_invoice_matches_the_documented_schema(api, customer, placed_order):
     invoice = expect(placed_order[0], 201)
 

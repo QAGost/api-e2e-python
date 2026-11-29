@@ -19,13 +19,16 @@ UNSUPPORTED_METHODS = [("DELETE", "/products"), ("PATCH", "/carts"), ("PUT", "/p
 
 
 @verifies("API-01.AC1")
-@pytest.mark.parametrize("method, path, status", [
-    ("GET", "/products", 200),
-    ("GET", "/products/01NOSUCHPRODUCT000000000000", 404),
-    ("GET", "/users/me", 401),
-    ("POST", "/users/register", 422),
-    ("DELETE", "/products", 405),
-])
+@pytest.mark.parametrize(
+    "method, path, status",
+    [
+        ("GET", "/products", 200),
+        ("GET", "/products/01NOSUCHPRODUCT000000000000", 404),
+        ("GET", "/users/me", 401),
+        ("POST", "/users/register", 422),
+        ("DELETE", "/products", 405),
+    ],
+)
 def test_responses_are_json(api, method, path, status):
     body = expect(api.request(method, path, json={} if method == "POST" else None), status)
 
@@ -49,11 +52,15 @@ def test_405_names_the_allowed_methods(api, method, path):
 
 
 @verifies("API-01.AC5")
-@pytest.mark.parametrize("path, params", [
-    ("/products", None),
-    ("/products/search", {"q": "hammer"}),
-    ("/products/{first}", None),
-], ids=["list", "search", "detail"])
+@pytest.mark.parametrize(
+    "path, params",
+    [
+        ("/products", None),
+        ("/products/search", {"q": "hammer"}),
+        ("/products/{first}", None),
+    ],
+    ids=["list", "search", "detail"],
+)
 def test_catalogue_reads_respond_within_threshold(api, products, path, params):
     path = path.format(first=products[0]["id"])
     api.get(path, params=params)  # warm-up: measure steady state, not a cold cache

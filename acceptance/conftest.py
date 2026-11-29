@@ -15,8 +15,11 @@ DEFAULT_BASE_URL = "https://api.practicesoftwaretesting.com"
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    parser.addoption("--base-url", default=os.environ.get("TOOLSHOP_BASE_URL", DEFAULT_BASE_URL),
-                     help="base URL of the deployed API (env TOOLSHOP_BASE_URL)")
+    parser.addoption(
+        "--base-url",
+        default=os.environ.get("TOOLSHOP_BASE_URL", DEFAULT_BASE_URL),
+        help="base URL of the deployed API (env TOOLSHOP_BASE_URL)",
+    )
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:

@@ -108,11 +108,14 @@ def test_catalogue_ids_are_unique_and_target_real_criteria():
     assert {m.criterion for m in CATALOGUE} <= criteria
 
 
-@pytest.mark.parametrize("method, path, operation", [
-    ("POST", "/carts/01AB", "POST /carts/{id}"),
-    ("GET", "/carts/01AB", "GET /carts/{cartId}"),
-    ("GET", "/products/search", "GET /products/search"),
-    ("DELETE", "/products", "DELETE /products"),  # unsupported method still maps to the template
-])
+@pytest.mark.parametrize(
+    "method, path, operation",
+    [
+        ("POST", "/carts/01AB", "POST /carts/{id}"),
+        ("GET", "/carts/01AB", "GET /carts/{cartId}"),
+        ("GET", "/products/search", "GET /products/search"),
+        ("DELETE", "/products", "DELETE /products"),  # unsupported method still maps to the template
+    ],
+)
 def test_requests_map_to_the_operation_defined_for_their_method(proxy, method, path, operation):
     assert proxy.operation_of(method, path) == operation

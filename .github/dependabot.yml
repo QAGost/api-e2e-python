@@ -1,0 +1,28 @@
+# Weekly update PRs for pinned dependencies and SHA-pinned GitHub Actions; each PR must pass CI.
+# If a PR bumps requirements.txt without the lock, regenerate requirements-lock.txt (keeping the
+# win32 marker on colorama) before merging.
+#
+# Cooldown (supply-chain protection): a release is proposed only once it is 7 days old. A hijacked
+# or malicious release is usually spotted and pulled within days. Security updates skip the cooldown.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      python-dependencies:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]

@@ -67,12 +67,16 @@ def to_markdown(header: dict, meta: dict, requirements: list[Requirement], mutat
     out = [f"# Acceptance traceability: {header.get('system', '')}".rstrip(": "), ""]
     facts = [f"**Target:** {meta['target']}" if meta.get("target") else None, f"**Run:** {meta['finished_at']}"]
     out += [" · ".join(f for f in facts if f), ""]
-    out.append(f"**{counts.get(PASSING, 0)} of {total} acceptance criteria passing.** " + ", ".join(
-        f"{counts[s]} {s}" for s in STATUS_ORDER[1:] if counts.get(s)
-    ))
+    out.append(
+        f"**{counts.get(PASSING, 0)} of {total} acceptance criteria passing.** "
+        + ", ".join(f"{counts[s]} {s}" for s in STATUS_ORDER[1:] if counts.get(s))
+    )
     if mutation:
-        out += ["", f"Mutation column: from `python -m mutation` run of {mutation.get('finished_at')} "
-                    f"(not this run). It shows how many injected faults aimed at the criterion the tests caught."]
+        out += [
+            "",
+            f"Mutation column: from `python -m mutation` run of {mutation.get('finished_at')} "
+            f"(not this run). It shows how many injected faults aimed at the criterion the tests caught.",
+        ]
     out += ["", "| Requirement | Criteria | " + " | ".join(s.capitalize() for s in STATUS_ORDER) + " |"]
     out.append("|---|---:|" + "---:|" * len(STATUS_ORDER))
     for r in requirements:
@@ -85,20 +89,27 @@ def to_markdown(header: dict, meta: dict, requirements: list[Requirement], mutat
         if r.notes:
             out += ["", f"> {r.notes}"]
         mut = mutation is not None
-        out += ["", "| Criterion | Status | Tests |" + (" Mutation |" if mut else ""),
-                "|---|---|---|" + ("---|" if mut else "")]
+        out += [
+            "",
+            "| Criterion | Status | Tests |" + (" Mutation |" if mut else ""),
+            "|---|---|---|" + ("---|" if mut else ""),
+        ]
         for c in r.criteria:
             tests = "<br>".join(f"`{_short(n)}` ({o})" for n, o in sorted(c.tests.items())) or "none"
-            out.append(f"| **{c.id}** {c.text} | {BADGE[c.status]} | {tests} |"
-                       + (f" {_mutation_cell(mutation, c.id)} |" if mut else ""))
+            out.append(
+                f"| **{c.id}** {c.text} | {BADGE[c.status]} | {tests} |"
+                + (f" {_mutation_cell(mutation, c.id)} |" if mut else "")
+            )
     return "\n".join(out) + "\n"
 
 
 def terminal_lines(requirements: list[Requirement]) -> list[str]:
     counts = status_counts(requirements)
     total = sum(counts.values())
-    lines = [f"{counts.get(PASSING, 0)}/{total} acceptance criteria passing"
-             + "".join(f", {counts[s]} {s}" for s in STATUS_ORDER[1:] if counts.get(s))]
+    lines = [
+        f"{counts.get(PASSING, 0)}/{total} acceptance criteria passing"
+        + "".join(f", {counts[s]} {s}" for s in STATUS_ORDER[1:] if counts.get(s))
+    ]
     for r in requirements:
         for c in r.criteria:
             if c.status != PASSING:

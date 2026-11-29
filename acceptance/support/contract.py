@@ -47,8 +47,10 @@ def schema_for(operation: str, status: int) -> dict | None:
     except KeyError:
         raise AssertionError(f"operation {operation!r} is not in the OpenAPI description") from None
     if str(status) not in responses:
-        raise AssertionError(f"{operation} returned {status}, which the OpenAPI description does not document "
-                             f"(documented: {', '.join(responses)})")
+        raise AssertionError(
+            f"{operation} returned {status}, which the OpenAPI description does not document "
+            f"(documented: {', '.join(responses)})"
+        )
     content = _resolve_response(responses[str(status)]).get("content", {})
     return content.get("application/json", {}).get("schema")
 
@@ -56,8 +58,9 @@ def schema_for(operation: str, status: int) -> dict | None:
 def _rewrite_refs(node):
     """Point local refs at the registered spec resource."""
     if isinstance(node, dict):
-        return {k: ("urn:openapi" + v if k == "$ref" and v.startswith("#") else _rewrite_refs(v))
-                for k, v in node.items()}
+        return {
+            k: ("urn:openapi" + v if k == "$ref" and v.startswith("#") else _rewrite_refs(v)) for k, v in node.items()
+        }
     if isinstance(node, list):
         return [_rewrite_refs(v) for v in node]
     return node

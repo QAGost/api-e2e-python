@@ -18,8 +18,16 @@ import requests
 # test made each request. Stripped before forwarding.
 TEST_HEADER = "X-Acceptance-Test"
 
-HOP_BY_HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers",
-              "transfer-encoding", "upgrade"}
+HOP_BY_HOP = {
+    "connection",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "te",
+    "trailers",
+    "transfer-encoding",
+    "upgrade",
+}
 
 SPEC = Path(__file__).resolve().parents[1] / "specs" / "openapi.json"
 
@@ -32,20 +40,24 @@ def _operation_matcher():
     segments win over parameters (/products/search before /products/{productId}).
     """
     paths = json.loads(SPEC.read_text(encoding="utf-8"))["paths"]
-    compiled = [(re.compile("^" + re.sub(r"\{[^/]+\}", "[^/]+", t) + "$"), t, {m.upper() for m in ops})
-                for t, ops in sorted(paths.items(), key=lambda kv: (kv[0].count("{"), kv[0]))]
+    compiled = [
+        (re.compile("^" + re.sub(r"\{[^/]+\}", "[^/]+", t) + "$"), t, {m.upper() for m in ops})
+        for t, ops in sorted(paths.items(), key=lambda kv: (kv[0].count("{"), kv[0]))
+    ]
 
     def match(method: str, path: str) -> str:
         candidates = [t for rx, t, _ in compiled if rx.match(path)]
         with_method = [t for rx, t, methods in compiled if method in methods and rx.match(path)]
         found = (with_method or candidates or [path])[0]
         return f"{method} {found}"
+
     return match
 
 
 @dataclass
 class Exchange:
     """A response on its way back to the test. Mutants edit it in place."""
+
     method: str
     path: str
     query: dict[str, str]
@@ -58,8 +70,8 @@ class Exchange:
 
 @dataclass
 class ProxyState:
-    mutant: object = None          # the active Mutant, or None for a transparent pass-through
-    applied: int = 0               # how many responses the active mutant actually changed
+    mutant: object = None  # the active Mutant, or None for a transparent pass-through
+    applied: int = 0  # how many responses the active mutant actually changed
     memory: dict = field(default_factory=dict)  # scratch space for stateful mutants
     observed: dict = field(default_factory=lambda: defaultdict(set))  # test nodeid -> {(operation, status)}
     samples: dict = field(default_factory=dict)  # (operation, status) -> (headers, first body seen)
@@ -77,7 +89,7 @@ class MutatingProxy:
         self.url = f"http://{host}:{self.server.server_address[1]}"
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
 
-    def start(self) -> "MutatingProxy":
+    def start(self) -> MutatingProxy:
         self.thread.start()
         return self
 
@@ -108,8 +120,9 @@ class _Handler(BaseHTTPRequestHandler):
         headers = {k: v for k, v in self.headers.items() if k.lower() not in skip}
 
         try:
-            upstream = proxy.session.request(self.command, proxy.upstream + self.path, headers=headers, data=data,
-                                             allow_redirects=False, timeout=60)
+            upstream = proxy.session.request(
+                self.command, proxy.upstream + self.path, headers=headers, data=data, allow_redirects=False, timeout=60
+            )
         except requests.RequestException as e:
             self._send(502, {"Content-Type": "text/plain"}, f"proxy: upstream failed: {e}".encode())
             return
@@ -125,8 +138,11 @@ class _Handler(BaseHTTPRequestHandler):
             query={k: v[-1] for k, v in parse_qs(parts.query).items()},
             operation=proxy.operation_of(self.command, parts.path),
             status=upstream.status_code,
-            headers={k: v for k, v in upstream.headers.items()
-                     if k.lower() not in HOP_BY_HOP | {"content-encoding", "content-length"}},
+            headers={
+                k: v
+                for k, v in upstream.headers.items()
+                if k.lower() not in HOP_BY_HOP | {"content-encoding", "content-length"}
+            },
             body=body,
         )
         with proxy.lock:

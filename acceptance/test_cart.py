@@ -76,8 +76,7 @@ def test_quantity_below_one_is_refused(api, cart, products, quantity):
 
 @verifies("CART-01.AC6")
 def test_unknown_product_is_refused(api, cart):
-    body = expect(api.post(f"/carts/{cart}", json={"product_id": "01NOSUCHPRODUCT000000000000", "quantity": 1}),
-                  422)
+    body = expect(api.post(f"/carts/{cart}", json={"product_id": "01NOSUCHPRODUCT000000000000", "quantity": 1}), 422)
 
     assert "product_id" in body["errors"]
     assert toolshop.cart_lines(api, cart) == {}

@@ -29,8 +29,14 @@ def customer_details(**overrides) -> dict:
         "password": PASSWORD,
         "dob": "1990-01-01",
         "phone": "0612345678",
-        "address": {"street": "Teststraat", "house_number": "1", "city": "Utrecht",
-                    "state": "Utrecht", "country": "NL", "postal_code": "3511AB"},
+        "address": {
+            "street": "Teststraat",
+            "house_number": "1",
+            "city": "Utrecht",
+            "state": "Utrecht",
+            "country": "NL",
+            "postal_code": "3511AB",
+        },
     }
     details.update(overrides)
     return details
@@ -58,8 +64,9 @@ def register(api: ApiClient, **overrides) -> dict:
 
 
 def login(api: ApiClient, email: str, password: str) -> str:
-    return _ok(api.post("/users/login", json={"email": email, "password": password}), 200,
-               step="log in")["access_token"]
+    return _ok(api.post("/users/login", json={"email": email, "password": password}), 200, step="log in")[
+        "access_token"
+    ]
 
 
 def new_customer(api: ApiClient, **overrides) -> Customer:
@@ -74,8 +81,11 @@ def new_cart(api: ApiClient) -> str:
 
 
 def add_to_cart(api: ApiClient, cart_id: str, product_id: str, quantity: int) -> None:
-    _ok(api.post(f"/carts/{cart_id}", json={"product_id": product_id, "quantity": quantity}), 200,
-        step="add product to cart")
+    _ok(
+        api.post(f"/carts/{cart_id}", json={"product_id": product_id, "quantity": quantity}),
+        200,
+        step="add product to cart",
+    )
 
 
 def cart_lines(api: ApiClient, cart_id: str) -> dict[str, int]:
@@ -94,8 +104,9 @@ def in_stock_products(api: ApiClient, count: int) -> list[dict]:
 
 def billing_address(api: ApiClient, country: str = "NL", postcode: str = "1012AB") -> dict:
     """A billing address the system accepts: the service validates city against country, so use its own lookup."""
-    found = _ok(api.get("/postcode-lookup", params={"country": country, "postcode": postcode}), 200,
-                step="look up postcode")
+    found = _ok(
+        api.get("/postcode-lookup", params={"country": country, "postcode": postcode}), 200, step="look up postcode"
+    )
     return {
         "billing_street": found["street"],
         "billing_city": found["city"],

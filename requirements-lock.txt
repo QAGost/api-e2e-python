@@ -18,5 +18,5 @@ PyYAML==6.0.4
 referencing==0.37.0
 requests==2.34.2
 rpds-py==2026.9.1
-ruff==0.15.12
+ruff==0.17.6
 urllib3==2.8.0

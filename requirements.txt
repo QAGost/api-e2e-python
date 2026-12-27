@@ -3,6 +3,6 @@
 pytest==9.2.0
 requests==2.34.2
 jsonschema==4.26.0
-PyYAML==6.0.4
+PyYAML==6.0.5
 # Dev tooling (lint/format), used by the pre-commit hook and CI
-ruff==0.17.7
+ruff==0.17.8

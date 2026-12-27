@@ -14,9 +14,9 @@ packaging==26.4
 pluggy==1.7.0
 Pygments==2.21.0
 pytest==9.2.0
-PyYAML==6.0.4
+PyYAML==6.0.5
 referencing==0.37.0
 requests==2.34.2
 rpds-py==2026.9.1
-ruff==0.17.7
-urllib3==2.8.0
+ruff==0.17.8
+urllib3==2.8.1
